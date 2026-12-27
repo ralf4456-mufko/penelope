@@ -48,8 +48,22 @@ main{width:100%;max-width:640px;padding:4px 12px;display:flex;flex-direction:col
 .pips{display:flex;gap:4px;margin-top:5px}
 .pips i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
 .pips i.on{background:var(--acc)}
-.slot .roll.done{animation:leave .45s ease-in forwards}
-@keyframes leave{to{transform:translateY(-40px) scale(.6);opacity:0}}
+.slot{position:relative}
+.slot .roll.done{animation:full .75s .3s ease-in forwards}
+@keyframes full{0%{transform:none}25%{transform:scale(1.2,.82)}45%{transform:scale(.9,1.12)}60%{transform:scale(1.04,.96);opacity:1}100%{transform:translateY(-70px) scale(.5);opacity:0}}
+.slot.shine::after{content:"";position:absolute;inset:-6px;border-radius:16px;border:3px solid var(--acc);animation:ring .6s .35s ease-out both;pointer-events:none}
+@keyframes ring{from{transform:scale(.7);opacity:1}to{transform:scale(1.25);opacity:0}}
+.roll.hit .body{animation:hit .22s ease-out}
+@keyframes hit{50%{transform:scale(1.1,.9)}}
+.fly{position:fixed;left:0;top:0;z-index:5;pointer-events:none;border-radius:999px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.35) 0 2px,transparent 2px 6px),var(--c);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.lane .roll.glow .body{box-shadow:0 0 0 3px var(--acc),0 0 18px var(--acc);animation:glow 1s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 0 5px var(--acc),0 0 26px var(--acc)}}
+#tip{position:fixed;z-index:8;max-width:min(300px,86vw);background:var(--acc);color:#2c1d00;border-radius:16px;padding:12px 14px;font-size:16px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none;animation:drop .3s}
+#tip.on{display:block}
+#tip::after{content:"";position:absolute;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:var(--acc);transform:rotate(45deg)}
+#tip.up::after{bottom:-7px}#tip.down::after{top:-7px}
+#tip button{margin-top:8px;appearance:none;border:0;border-radius:12px;min-height:40px;padding:0 16px;background:#2c1d00;color:var(--acc);font:inherit;cursor:pointer}
+.card ol{text-align:start;margin:0;padding-inline-start:1.3em;display:grid;gap:6px;opacity:.9}
 .slot .roll.in{animation:drop .3s ease-out}
 @keyframes drop{from{transform:translateY(40px);opacity:.3}}
 nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 16px 24px}
@@ -91,7 +105,20 @@ nav button:focus-visible,.card button:focus-visible{outline:3px solid var(--acc)
   <button id="undo">되돌리기</button>
   <button id="reset">다시 하기</button>
   <button id="add">자리 추가</button>
+  <button id="help">방법</button>
 </nav>
+<div id="tip" role="status"><span id="tipt"></span><div id="tipb"></div></div>
+<div class="ov" id="helpov"><div class="card">
+  <h2>이렇게 풀어요</h2>
+  <ol>
+    <li>베틀의 명화는 실로 짜여 있어요. 아래에 남은 실이 없는 실만 풀 수 있어요.</li>
+    <li>줄 맨 앞 꾸리를 누르면 빈 자리로 올라가요.</li>
+    <li>자리에 있는 꾸리가 같은 색의 풀 수 있는 실을 저절로 감아요.</li>
+    <li>점이 다 차면 꾸리가 떠나고 자리가 비어요.</li>
+    <li>자리가 꽉 찼는데 감을 실이 없으면 실이 엉켜요.</li>
+  </ol>
+  <button class="main" id="helpok">알겠어요</button>
+</div></div>
 <div class="ov" id="winov"><div class="card">
   <canvas id="thumb"></canvas>
   <h2>다 풀었어요!</h2>
@@ -120,7 +147,8 @@ const ART=[
 ];
 const $=id=>document.getElementById(id);
 const pic=$('pic'),ctx=pic.getContext('2d');
-let S=null,busy=false,fx=[],ac=null,cell=20,pad=0,justIn=-1;
+let S=null,busy=false,fx=[],ac=null,cell=20,pad=0,justIn=-1,shine=-1,tut=0;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const rnd=n=>Math.random()*n|0;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -184,7 +212,7 @@ function gen(level,nz){
   rolls.forEach((r,i)=>{delete r.key;lanes[i%nl].push(r)});
   return {level,name:P.t,artist:P.a,year:P.y,pal:P.pal,w,h:rows.length,strands,lanes,slots:Array(Math.max(SLOTS,P.pal.length-1)).fill(null),hist:[],extra:1,won:false,lost:false};
 }
-function newLevel(level){S=build(level);S.init=JSON.stringify({strands:S.strands,lanes:S.lanes,slots:S.slots});busy=false;fx=[];save();layout();render()}
+function newLevel(level){S=build(level);tut=0;if(level===1){let seen=0;try{seen=localStorage.getItem('penelope-tut')}catch(e){}if(!seen)tut=1}S.init=JSON.stringify({strands:S.strands,lanes:S.lanes,slots:S.slots});busy=false;fx=[];save();layout();render()}
 function save(){try{localStorage.setItem('penelope-art',JSON.stringify(S))}catch(e){}}
 
 const exposed=s=>s.u.every(j=>!S.strands[j].on);
@@ -225,13 +253,13 @@ function paint(g,c,strands,showDim,now){
     const ex=showDim&&exposed(s);strand(g,s,s.c,s.a*c+p,s.r*c+c*.08+(ex?c*.06:0),(s.b-s.a+1)*c-2*p,c*.84,1,showDim&&!ex);
   });
   fx.forEach(f=>{
-    const t=Math.min(1,(now-f.t0)/320),s=f.s,w=((s.b-s.a+1)*c-2*p)*(1-t);
+    const t=Math.min(1,(now-f.t0)/200),s=f.s,w=((s.b-s.a+1)*c-2*p)*(1-t);
     strand(g,s,s.c,s.a*c+p+(((s.b-s.a+1)*c-2*p)-w)/2,s.r*c+c*.14+t*c*.8,w,c*.84,1-t,false);
   });
 }
 function draw(){
   const now=performance.now();
-  fx=fx.filter(f=>now-f.t0<320);
+  fx=fx.filter(f=>now-f.t0<200);
   paint(ctx,cell,S.strands,true,now);
   if(fx.length)requestAnimationFrame(draw);
 }
@@ -241,14 +269,41 @@ const rollHTML=(r,tag,attrs,cls)=>`<${tag} class="roll${cls||''}" style="--c:${P
 function render(){
   $('lv').textContent=S.level;
   $('left').textContent=S.strands.filter(s=>s.on).length;
-  $('slots').innerHTML=S.slots.map((r,i)=>`<div class="slot${r?' full':''}">${r?rollHTML(r,'div','',(r.got>=r.cap?' done':'')+(i===justIn?' in':'')):''}</div>`).join('');
-  justIn=-1;
-  $('lanes').innerHTML=S.lanes.map((ln,li)=>`<div class="lane">${ln.slice(0,3).map((r,k)=>rollHTML(r,'button',k?'disabled tabindex="-1" aria-hidden="true"':`data-l="${li}" aria-label="${li+1}번 줄 맨 앞 꾸리"`)).join('')}</div>`).join('');
+  $('slots').innerHTML=S.slots.map((r,i)=>`<div class="slot${r?' full':''}${i===shine?' shine':''}">${r?rollHTML(r,'div','',(r.got>=r.cap?' done':'')+(i===justIn?' in':'')):''}</div>`).join('');
+  justIn=-1;shine=-1;
+  const sug=tut===1?S.lanes.findIndex(ln=>ln[0]&&S.strands.some(s=>s.on&&s.c===ln[0].c&&exposed(s))):-1;
+  $('lanes').innerHTML=S.lanes.map((ln,li)=>`<div class="lane">${ln.slice(0,3).map((r,k)=>rollHTML(r,'button',k?'disabled tabindex="-1" aria-hidden="true"':`data-l="${li}" aria-label="${li+1}번 줄 맨 앞 꾸리"`,!k&&li===sug?' glow':'')).join('')}</div>`).join('');
   $('undo').disabled=!S.hist.length||busy;
   $('add').disabled=!S.extra||busy;
   $('l-add').disabled=!S.extra;
   draw();
+  placeTip();
 }
+
+/* ---------- 튜토리얼 ---------- */
+const TIPS=[null,
+  ['반짝이는 꾸리를 눌러 자리에 올려 보세요.','lanes','up'],
+  ['꾸리가 같은 색 실을 맨 아래부터 감아요. 아래에 실이 남아 있으면 아직 못 풀어요.','pic','down'],
+  ['점이 다 차면 꾸리가 떠나고 자리가 비어요. 자리가 꽉 찼는데 감을 실이 없으면 실이 엉켜요!','slots','down',1]];
+function placeTip(){
+  const tip=$('tip'),t=TIPS[tut];
+  if(!t||S.won||S.lost){tip.classList.remove('on');return}
+  $('tipt').textContent=t[0];
+  $('tipb').innerHTML=t[3]?'<button id="tipok">알겠어요</button>':'';
+  tip.classList.add('on');tip.classList.toggle('up',t[2]==='up');tip.classList.toggle('down',t[2]==='down');
+  const r=$(t[1]).getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  const x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+  const y=t[2]==='up'?r.top-h-12:t[1]==='pic'?r.bottom-14:r.bottom+12;
+  tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px';
+  tip.style.setProperty('--ax',(r.left+r.width/2-x)+'px');
+}
+function tutNext(n){
+  if(!tut||n<=tut)return;
+  tut=n;
+  if(n>=TIPS.length){tut=0;try{localStorage.setItem('penelope-tut','1')}catch(e){}}
+  placeTip();
+}
+$('tip').addEventListener('click',e=>{if(e.target.id==='tipok'){tutNext(TIPS.length);render()}});
 
 function tone(f,d=.25,v=.16){
   try{
@@ -258,6 +313,26 @@ function tone(f,d=.25,v=.16){
     g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
     o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);
   }catch(e){}
+}
+function fly(s,i){
+  if(calm)return;
+  const slot=$('slots').children[i];if(!slot)return;
+  const pr=pic.getBoundingClientRect(),tr=slot.getBoundingClientRect();
+  const w=(s.b-s.a+1)*cell,h=cell*.8,x0=pr.left+s.a*cell,y0=pr.top+s.r*cell+cell*.1;
+  const d=Math.max(14,Math.min(26,h)),x1=tr.left+tr.width/2-d/2,y1=tr.top+tr.height*.38-d/2;
+  const el=document.createElement('div');el.className='fly';el.style.setProperty('--c',PAL[s.c]);
+  el.style.width=w+'px';el.style.height=h+'px';
+  document.body.appendChild(el);
+  const mx=(x0+x1)/2,my=Math.min(y0,y1)-40;
+  el.animate([
+    {transform:`translate(${x0}px,${y0}px)`,width:w+'px',height:h+'px'},
+    {transform:`translate(${mx}px,${my}px)`,width:d*1.6+'px',height:d+'px',offset:.45},
+    {transform:`translate(${x1}px,${y1}px)`,width:d+'px',height:d+'px'}
+  ],{duration:480,easing:'cubic-bezier(.4,0,.3,1)'}).onfinish=()=>{
+    el.remove();
+    const rl=$('slots').children[i]?.querySelector('.roll');
+    if(rl){rl.classList.remove('hit');void rl.offsetWidth;rl.classList.add('hit')}
+  };
 }
 const snap=()=>JSON.stringify({strands:S.strands,lanes:S.lanes,slots:S.slots,extra:S.extra});
 
@@ -269,6 +344,7 @@ function pick(li){
   S.hist.push(snap());if(S.hist.length>60)S.hist.shift();
   S.slots[free]=ln.shift();justIn=free;
   tone(392,.15);
+  tutNext(2);
   render();wind();
 }
 function wind(){
@@ -278,10 +354,11 @@ function wind(){
       const r=S.slots[i];if(!r||r.got>=r.cap)continue;
       const s=S.strands.find(s=>s.on&&s.c===r.c&&exposed(s));
       if(s){
-        s.on=0;r.got++;fx.push({s,t0:performance.now()});
+        s.on=0;r.got++;if(!calm)fx.push({s,t0:performance.now()});
+        fly(s,i);
         tone(520+r.got*90,.18,.12);
-        if(r.got>=r.cap){render();setTimeout(()=>{S.slots[i]=null;tone(880,.2);render();setTimeout(step,60)},380);return}
-        render();setTimeout(step,150);return;
+        if(r.got>=r.cap){shine=i;render();setTimeout(()=>tone(880,.2),420);setTimeout(()=>{S.slots[i]=null;render();tutNext(3);setTimeout(step,60)},calm?300:1000);return}
+        render();setTimeout(step,170);return;
       }
     }
     busy=false;settle();
@@ -329,6 +406,9 @@ $('add').addEventListener('click',addSlot);
 $('l-undo').addEventListener('click',undo);
 $('l-add').addEventListener('click',addSlot);
 $('l-reset').addEventListener('click',reset);
+$('help').addEventListener('click',()=>{$('helpov').classList.add('on');$('helpok').focus()});
+$('helpok').addEventListener('click',()=>$('helpov').classList.remove('on'));
+addEventListener('resize',()=>placeTip());addEventListener('scroll',()=>placeTip(),{passive:true});
 $('next').addEventListener('click',()=>{$('winov').classList.remove('on');newLevel(S.level+1)});
 addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
