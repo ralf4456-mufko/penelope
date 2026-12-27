@@ -1,7 +1,7 @@
 {
   "name": "페넬로페",
   "short_name": "페넬로페",
-  "description": "베틀에 짜인 실 그림을 한 올씩 풀어내는 퍼즐",
+  "description": "베틀에 짜인 명화를 한 올씩 풀어내는 퍼즐",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

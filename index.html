@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>페넬로페</title>
-<meta name="claude:search" content="페넬로페는 베틀에 짜인 실 그림을 한 올씩 풀어내는 퍼즐 게임입니다. 아래쪽 실꾸리를 눌러 자리에 올리면 같은 색의 드러난 실을 자동으로 감고, 자리가 가득 차 더 감을 실이 없으면 실이 엉켜 집니다. 쪽빛 바탕에 호두나무 베틀과 배·올빼미·항아리 같은 그림이 있으며, 실 풀기(unravel)·털실 정렬 퍼즐과 비슷한 장르입니다.">
+<meta name="claude:search" content="페넬로페는 베틀에 실로 짜인 명화를 아래에서부터 한 올씩 풀어내는 퍼즐 게임입니다. 실꾸리를 눌러 자리에 올리면 같은 색의 드러난 실을 자동으로 감고, 자리가 가득 차 더 감을 실이 없으면 실이 엉켜 집니다. 몬드리안, 호쿠사이, 반 고흐, 페르메이르, 뭉크, 다 빈치의 퍼블릭 도메인 그림이 픽셀 실 그림으로 나오며, 실 풀기(unravel)·털실 정렬 퍼즐과 비슷한 장르입니다.">
 <meta name="theme-color" content="#18204a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -29,7 +29,8 @@ h1{margin:0;font-size:clamp(32px,8vw,44px);line-height:1.05;font-weight:400}
 main{width:100%;max-width:640px;padding:4px 12px;display:flex;flex-direction:column;gap:12px}
 .loom{padding:0 clamp(12px,4vw,22px);border-left:clamp(10px,2.6vw,14px) solid var(--wood);border-right:clamp(10px,2.6vw,14px) solid var(--wood);border-radius:6px;background:rgba(0,0,0,.18)}
 .beam{height:16px;margin:0 calc(-1 * clamp(22px,6.6vw,36px));border-radius:8px;background:linear-gradient(var(--woodl),var(--wood) 45%,var(--wood2));box-shadow:0 3px 6px rgba(0,0,0,.4);position:relative;z-index:2}
-#pic{display:block;margin:10px auto;max-width:100%}
+#pic{display:block;margin:10px auto 4px;max-width:100%}
+#cap{margin:0 0 8px;text-align:center;font-size:14px;opacity:.75}
 .label{font-size:14px;opacity:.7;margin:0 0 4px 2px}
 #slots{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px;background:rgba(0,0,0,.22);border-radius:18px}
 .slot{width:calc(var(--rw) + 8px);height:calc(var(--rw) * 1.5 + 22px);border-radius:14px;border:2px dashed rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -75,7 +76,8 @@ nav button:focus-visible,.card button:focus-visible{outline:3px solid var(--acc)
 <main>
   <div class="loom">
     <div class="beam"></div>
-    <div id="wrap"><canvas id="pic" aria-label="베틀에 짜인 실 그림"></canvas></div>
+    <div id="wrap"><canvas id="pic" aria-label="베틀에 짜인 명화"></canvas></div>
+    <p id="cap"></p>
     <div class="beam"></div>
   </div>
   <div>
@@ -83,7 +85,7 @@ nav button:focus-visible,.card button:focus-visible{outline:3px solid var(--acc)
     <div id="slots"></div>
   </div>
   <div id="lanes" role="group" aria-label="실꾸리 줄"></div>
-  <p class="hint">위에 아무것도 없는 실만 풀려요. 맨 앞 꾸리를 눌러 자리에 올리세요.</p>
+  <p class="hint">아래에 남은 실이 없는 실만 풀려요. 맨 앞 꾸리를 눌러 자리에 올리세요.</p>
 </main>
 <nav>
   <button id="undo">되돌리기</button>
@@ -94,7 +96,7 @@ nav button:focus-visible,.card button:focus-visible{outline:3px solid var(--acc)
   <canvas id="thumb"></canvas>
   <h2>다 풀었어요!</h2>
   <p id="wtxt"></p>
-  <button class="main" id="next">다음 그림</button>
+  <button class="main" id="next">다음 명화</button>
 </div></div>
 <div class="ov" id="loseov"><div class="card">
   <h2>실이 엉켰어요</h2>
@@ -105,17 +107,16 @@ nav button:focus-visible,.card button:focus-visible{outline:3px solid var(--acc)
 </div></div>
 <script>
 {
-const CAP=3,SLOTS=5;
-const COL={R:'#d9443f',O:'#ef8a2c',Y:'#f5c23a',G:'#4fae5c',L:'#a6d453',T:'#2fa7b8',S:'#7cc6ee',B:'#3a63d6',P:'#8c55d8',K:'#e7739f',N:'#8a5532',W:'#f1ece0',D:'#343a48'};
-const PICS=[
- ['하트',['.RR..RR.','RRRRRRRR','RKKRRRRR','RKRRRRRR','RRRRRRRR','.RRRRRR.','..RRRR..','...RR...']],
- ['태양',['....Y....','.Y..Y..Y.','..YOOOY..','.YOOOOOY.','YYOOOOOYY','.YOOOOOY.','..YOOOY..','.Y..Y..Y.','....Y....']],
- ['오디세우스의 배',['.....D......','.....DWW....','.....DWWW...','.....DWWWW..','.....DWWWWW.','..R..D......','NNNNNNNNNNNN','.NNYYNNYYNN.','..NNNNNNNN..','SSBSSSBSSSBS','BBSBBBSBBBSB']],
- ['항아리',['..DDDDDD..','....OO....','...OOOO...','..ODDDDO..','.OOOOOOOO.','DOOODDOOOD','DOOODDOOOD','.OOOOOOOO.','..ODDDDO..','...OOOO...','...DDDD...']],
- ['아테나의 올빼미',['.N.......N.','.NN.....NN.','.NNNNNNNNN.','NWWWNNNWWWN','NWDWNNNWDWN','NWWWNONWWWN','NNNNNONNNNN','.NKNKNKNKN.','.NNKNKNKNN.','..NNNNNNN..','...O...O...']],
- ['에게해 파도',['....SSSS....','..SSWWWSS...','.SWBBBBWS..S','SWBBTTBBWSSW','SBBTTTTBBBSB','BBTTBBTTBBBB','TTBBTTBBTTBT','BBTTBBTTBBTT']],
- ['해바라기',['...Y.Y.Y...','..YYYYYYY..','.YYNNNNNYY.','YYNNDNDNNYY','.YNNNNNNNY.','YYNNDNDNNYY','.YYNNNNNYY.','..YYYYYYY..','...Y.G.Y...','...GGG.....','....LGGG...','.....G.....']],
- ['올리브 나무',['...GGLLG....','.GGLLGGLLG..','GLLGGPGGLLG.','.GGLPGGLGGL.','..GGLLGGPG..','....GNNG....','.....NN.....','.....NN.....','....NNNN....','LLGLLLGLLLGL']]
+const SLOTS=5;let PAL=[];
+const ART=[
+ {"t":"빨강, 파랑, 노랑의 구성 II","a":"피트 몬드리안","y":1930,"pal":["#f1ece0","#1e1e24","#d9302c","#2a4fb0","#f5c23a"],"rows":["00012222222222","00012222222222","00012222222222","00012222222222","11112222222222","00012222222222","00012222222222","00012222222222","00012222222222","00012222222222","11111111111111","33310000000014","33310000000014","33310000000014"]},
+ {"t":"붉은 후지","a":"가쓰시카 호쿠사이","y":1831,"pal":["#153a89","#91acb8","#b93821","#5c7b97","#394e45"],"rows":["000000000000000000","033333333333333330","013331111333000333","033111111333044331","033111111113222433","333111111122222220","111111113222222222","111111122222222222","111113222222222222","113444332222222222","444444444433333333","444444444444444443"]},
+ {"t":"가나가와 해변의 높은 파도","a":"가쓰시카 호쿠사이","y":1831,"pal":["#cccebb","#2b557d","#768d97","#f7e8c5","#a2aca6","#527490"],"rows":["00033333333333333333333333","00033333333333333333333333","00033333333333333333333333","00033330000003333333333333","00003345115000333333333333","00033321111400033333333333","24333334512300033333333333","00000044054333333333333333","04444445514333333333333333","44555555555033333333000332","40025112330244444444220321","45544443333042244422400220","34400000000004222440044400","33300033334442243330444025","04222000004122222222240255","41111144444412444444422222","21111122445204220000440000"]},
+ {"t":"밤의 카페 테라스","a":"빈센트 반 고흐","y":1888,"pal":["#575948","#c4a63c","#6d87b5","#8f7126","#7b745a","#393533"],"rows":["0000422222222055","4444222222222555","1444422222222500","1344444422224000","1111444422220000","4411114022255000","0441111142000000","0011111110555000","3011111135555044","3011111135555000","3011111355553330","3331113305500555","3333333311344444","1033333331111111","1033333333111111","3333333333111111","5544444444411111","5544400444444413","0444400000444443","4444400344444443"]},
+ {"t":"진주 귀고리를 한 소녀","a":"요하네스 페르메이르","y":1665,"pal":["#271d0d","#d4b08a","#7f7156","#b59160","#6b593a","#93aaba","#413f33"],"rows":["000000000000000000","000000000000000000","000000000066000000","000000006211300000","000000025553340000","000000255552220000","000000115226666000","000006111466624000","000006113266624000","000004111246642600","000006333246043600","000000233244622200","000000644113422260","000000002136641260","000000003326641330","000000063334665220","000000043334466600","000000033322666000","000000432222666000","000000332222666000","000006334224666000"]},
+ {"t":"절규","a":"에드바르 뭉크","y":1893,"pal":["#a5764d","#534744","#a55a3b","#7e6752"],"rows":["000000000000000002","022220000000000002","222222222222000222","222222222200000222","220000000000222222","222222222222222222","033332222231111112","033333333111111332","333000000311111112","333333333311111112","311133111111133310","033111113333333312","033111333333333332","033111113333333332","033311111111333332","033331111111333332","033331111111133332","033333111111112332","033333311111111222","033333311111111132","033333311133113312","033333333112333312"]},
+ {"t":"모나리자","a":"레오나르도 다 빈치","y":1503,"pal":["#637340","#e8b139","#190a25","#9a964b","#5f422a","#966221","#3a2227"],"rows":["00000000000000000","00000000000000000","33333330003333333","33333335444333333","33333331142033333","00333351352603333","40000451152600333","44444653342640000","64444465566644440","64400466446244400","44444665114664500","44554651115664550","44556411115462453","45544453356622644","64566664466666644","45566666622666644","44666666622222664","46666222222222264","44444356222222266","42664333566622666","62224555544462226","22224444462222226","22226666222222226","22222222222222222","22222222222222222"]},
+ {"t":"별이 빛나는 밤","a":"빈센트 반 고흐","y":1889,"pal":["#1f2423","#96a992","#43659a","#c3ba44","#658195","#2e3948","#30477e"],"rows":["56445666246622666666622226","56446666244266642266224444","66226666666666644662413311","26666546662226666662413311","42666642224444226444413331","44266624442222222444443314","44444444422222442222224444","44442044444444442222222224","44445066624422224442224411","44445552244442222222241111","42215554111222222444411144","46220052111222224444114600","44420056444444444114426555","14440005244444266666556222","44445000522666666666622222","55665000005566666666666666","55500000000555666655666666","55550000000555555555555555","55550000000005550005555555","55550000000005555555555555","05550000000055555555550055"]}
 ];
 const $=id=>document.getElementById(id);
 const pic=$('pic'),ctx=pic.getContext('2d');
@@ -127,7 +128,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[
 // 꾸리를 고르는 단순한 방법으로 끝까지 풀리는지 확인
 function solvable(L){
   const st=JSON.parse(JSON.stringify({s:L.strands,l:L.lanes,o:L.slots}));
-  const ex=x=>!st.s.some(o=>o.on&&o.r<x.r&&o.a<=x.b&&o.b>=x.a);
+  const ex=x=>x.u.every(j=>!st.s[j].on);
   for(let g=0;g<999;g++){
     let ch=true;
     while(ch){ch=false;st.o.forEach((r,i)=>{if(!r)return;const t=st.s.find(t=>t.on&&t.c===r.c&&ex(t));if(t){t.on=0;r.got++;ch=true;if(r.got>=r.cap)st.o[i]=null}})}
@@ -142,18 +143,13 @@ function solvable(L){
 }
 function build(level){
   let L;
-  for(let k=0;k<40;k++){L=gen(level);if(solvable(L))break}
+  for(let k=0;k<80;k++){L=gen(level,k<20?1:k<50?.4:0);if(solvable(L))break}
   return L;
 }
-function gen(level){
-  const pi=(level-1)%PICS.length,cyc=Math.floor((level-1)/PICS.length);
-  const [name,raw]=PICS[pi];
-  const w=Math.max(...raw.map(r=>r.length)),rows=raw.map(r=>r.padEnd(w,'.'));
-  const used=[...new Set(rows.join('').replace(/\./g,''))];
-  const remap={};
-  if(cyc>0){const pool=shuffle(Object.keys(COL));used.forEach((k,i)=>remap[k]=pool[i])}
-  else used.forEach(k=>remap[k]=k);
-  const maxLen=Math.max(2,6-Math.floor((level-1)/2)-cyc);
+function gen(level,nz){
+  const pi=(level-1)%ART.length,cyc=Math.floor((level-1)/ART.length);
+  const P=ART[pi],w=Math.max(...P.rows.map(r=>r.length)),rows=P.rows.map(r=>r.padEnd(w,'.'));
+  const maxLen=Math.max(3,8-cyc*2);
   const strands=[];
   rows.forEach((row,r)=>{
     let a=0;
@@ -162,39 +158,43 @@ function gen(level){
       let b=a;while(b+1<w&&row[b+1]===row[a])b++;
       let s=a;
       while(s<=b){
-        const len=Math.min(b-s+1,2+rnd(maxLen-1));
-        strands.push({r,a:s,b:s+len-1,c:remap[row[a]],on:1});
+        const len=Math.min(b-s+1,3+rnd(maxLen-2));
+        strands.push({r,a:s,b:s+len-1,c:+row[a],on:1});
         s+=len;
       }
       a=b+1;
     }
   });
+  strands.forEach(s=>{s.u=[];strands.forEach((o,j)=>{if(o.r===s.r+1&&o.a<=s.b&&o.b>=s.a)s.u.push(j)})});
   // 풀 수 있는 순서 하나를 만들어 꾸리 순서를 정함
   const alive=strands.map(()=>1),order=[];
-  const open=i=>{const s=strands[i];return !strands.some((o,j)=>alive[j]&&o.r<s.r&&o.a<=s.b&&o.b>=s.a)};
+  const open=i=>strands[i].u.every(j=>!alive[j]);
   while(order.length<strands.length){
     const ex=strands.map((_,i)=>i).filter(i=>alive[i]&&open(i));
     const i=ex[rnd(ex.length)];alive[i]=0;order.push(i);
   }
   const byCol={};order.forEach((i,t)=>{const c=strands[i].c;(byCol[c]=byCol[c]||[]).push(t)});
+  const CAP=Math.max(3,Math.min(7,Math.round(strands.length/32)));
   let rolls=[];
-  for(const c in byCol){const ts=byCol[c];for(let k=0;k<ts.length;k+=CAP)rolls.push({c,cap:Math.min(CAP,ts.length-k),got:0,key:ts[k]})}
-  const noise=Math.min(2+level*1.5,14);
+  for(const c in byCol){const ts=byCol[c];for(let k=0;k<ts.length;k+=CAP)rolls.push({c:+c,cap:Math.min(CAP,ts.length-k),got:0,key:ts[k]})}
+  const noise=Math.min(2+level*1.5,14)*nz;
   rolls.forEach(r=>r.key+=Math.random()*noise);
   rolls.sort((x,y)=>x.key-y.key);
-  const nl=level<3?2:level<6?3:4,lanes=Array.from({length:nl},()=>[]);
+  const nl=level<2?2:level<5?3:4,lanes=Array.from({length:nl},()=>[]);
   rolls.forEach((r,i)=>{delete r.key;lanes[i%nl].push(r)});
-  return {level,name,w,h:rows.length,strands,lanes,slots:Array(SLOTS).fill(null),hist:[],extra:1,won:false,lost:false};
+  return {level,name:P.t,artist:P.a,year:P.y,pal:P.pal,w,h:rows.length,strands,lanes,slots:Array(Math.max(SLOTS,P.pal.length-1)).fill(null),hist:[],extra:1,won:false,lost:false};
 }
 function newLevel(level){S=build(level);S.init=JSON.stringify({strands:S.strands,lanes:S.lanes,slots:S.slots});busy=false;fx=[];save();layout();render()}
-function save(){try{localStorage.setItem('penelope-unravel',JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem('penelope-art',JSON.stringify(S))}catch(e){}}
 
-const exposed=s=>!S.strands.some(o=>o.on&&o.r<s.r&&o.a<=s.b&&o.b>=s.a);
+const exposed=s=>s.u.every(j=>!S.strands[j].on);
 
 /* ---------- 그림 ---------- */
 function layout(){
-  const avail=$('wrap').clientWidth||300,maxH=Math.min(innerHeight*.36,340);
-  cell=Math.max(10,Math.floor(Math.min(avail/S.w,maxH/S.h)));
+  PAL=S.pal;
+  $('cap').textContent=`${S.name} — ${S.artist}, ${S.year}`;
+  const avail=$('wrap').clientWidth||300,maxH=Math.min(innerHeight*.42,420);
+  cell=Math.max(6,Math.floor(Math.min(avail/S.w,maxH/S.h)));
   pad=Math.max(1,cell*.06);
   const dpr=devicePixelRatio||1;
   pic.width=S.w*cell*dpr;pic.height=S.h*cell*dpr;
@@ -208,9 +208,9 @@ function strand(g,s,c,x,y,w,h,alpha,dim){
   const rr=h/2;
   g.beginPath();g.roundRect?g.roundRect(x,y,w,h,rr):g.rect(x,y,w,h);
   const gr=g.createLinearGradient(0,y,0,y+h);
-  gr.addColorStop(0,shade(COL[c],dim?0.75:1.18));gr.addColorStop(.5,shade(COL[c],dim?0.6:1));gr.addColorStop(1,shade(COL[c],dim?0.4:.7));
+  gr.addColorStop(0,shade(PAL[c],dim?0.92:1.3));gr.addColorStop(.5,shade(PAL[c],dim?0.85:1.05));gr.addColorStop(1,shade(PAL[c],dim?0.72:.75));
   g.fillStyle=gr;g.fill();g.clip();
-  g.strokeStyle=dim?'rgba(0,0,0,.18)':'rgba(255,255,255,.28)';g.lineWidth=Math.max(1,h*.1);
+  g.strokeStyle=dim?'rgba(0,0,0,.12)':'rgba(255,255,255,.4)';g.lineWidth=Math.max(1,h*.1);
   for(let t=x-h;t<x+w+h;t+=h*.42){g.beginPath();g.moveTo(t,y+h);g.lineTo(t+h*.6,y);g.stroke()}
   g.restore();
 }
@@ -219,14 +219,14 @@ function paint(g,c,strands,showDim,now){
   g.clearRect(0,0,W,H);
   g.fillStyle='rgba(230,216,184,.5)';
   for(let x=0;x<S.w;x++)g.fillRect(x*c+c/2-1,0,2,H);
-  const p=Math.max(1,c*.06);
+  const p=Math.max(.5,c*.03);
   strands.forEach(s=>{
     if(!s.on)return;
-    strand(g,s,s.c,s.a*c+p,s.r*c+c*.12,(s.b-s.a+1)*c-2*p,c*.76,1,showDim&&!exposed(s));
+    const ex=showDim&&exposed(s);strand(g,s,s.c,s.a*c+p,s.r*c+c*.08+(ex?c*.06:0),(s.b-s.a+1)*c-2*p,c*.84,1,showDim&&!ex);
   });
   fx.forEach(f=>{
     const t=Math.min(1,(now-f.t0)/320),s=f.s,w=((s.b-s.a+1)*c-2*p)*(1-t);
-    strand(g,s,s.c,s.a*c+p+(((s.b-s.a+1)*c-2*p)-w)/2,s.r*c+c*.12-t*c*.6,w,c*.76,1-t,false);
+    strand(g,s,s.c,s.a*c+p+(((s.b-s.a+1)*c-2*p)-w)/2,s.r*c+c*.14+t*c*.8,w,c*.84,1-t,false);
   });
 }
 function draw(){
@@ -237,7 +237,7 @@ function draw(){
 }
 
 /* ---------- 꾸리 ---------- */
-const rollHTML=(r,tag,attrs,cls)=>`<${tag} class="roll${cls||''}" style="--c:${COL[r.c]}" ${attrs||''}><span class="cap"></span><span class="body"></span><span class="cap"></span><span class="pips">${Array.from({length:r.cap},(_,i)=>`<i class="${i<r.got?'on':''}"></i>`).join('')}</span></${tag}>`;
+const rollHTML=(r,tag,attrs,cls)=>`<${tag} class="roll${cls||''}" style="--c:${PAL[r.c]}" ${attrs||''}><span class="cap"></span><span class="body"></span><span class="cap"></span><span class="pips">${Array.from({length:r.cap},(_,i)=>`<i class="${i<r.got?'on':''}"></i>`).join('')}</span></${tag}>`;
 function render(){
   $('lv').textContent=S.level;
   $('left').textContent=S.strands.filter(s=>s.on).length;
@@ -302,7 +302,7 @@ function win(){
   g.setTransform(dpr,0,0,dpr,0,0);
   const orig=JSON.parse(S.init).strands.map(s=>({...s,on:1}));
   const keep=fx;fx=[];paint(g,c,orig,false,0);fx=keep;
-  $('wtxt').textContent=`「${S.name}」을 한 올도 남김없이 풀었어요.`;
+  $('wtxt').textContent=`${S.artist}의 「${S.name}」(${S.year})을 한 올도 남김없이 풀었어요.`;
   setTimeout(()=>{$('winov').classList.add('on');$('next').focus();[523,659,784,1047].forEach((f,k)=>setTimeout(()=>tone(f,.3),k*110))},600);
 }
 function undo(){
@@ -338,8 +338,8 @@ const ro=new ResizeObserver(()=>S&&layout());ro.observe($('wrap'));
 
 function start(d){
   let s=d&&d.strands?d:null;
-  if(!s){try{s=JSON.parse(localStorage.getItem('penelope-unravel'))}catch(e){}}
-  if(s&&Array.isArray(s.strands)&&s.init){
+  if(!s){try{s=JSON.parse(localStorage.getItem('penelope-art'))}catch(e){}}
+  if(s&&Array.isArray(s.strands)&&s.init&&s.pal){
     S=s;
     if(S.won){newLevel(S.level+1);return}
     layout();render();
